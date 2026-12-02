@@ -4,6 +4,7 @@ import {
   ScrollView,
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   Switch,
   Alert,
@@ -13,11 +14,10 @@ import {
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { getReports, createReport, updateReport, deleteReport } from './src/storage/reportStorage';
-import { syncReportsToServer } from './src/utils/syncService';
+import { syncReportsToServer, fetchRemoteAdvisories } from './src/utils/syncService';
 import ReportForm from './src/components/ReportForm';
 import ReportCard from './src/components/ReportCard';
 
-//  FILTER_MAP pattern for clean filtering
 const FILTER_MAP = {
   All: () => true,
   Open: (report) => report.status === 'Open',
@@ -30,6 +30,7 @@ export default function App() {
   const [reports, setReports] = useState([]);
   const [editingReport, setEditingReport] = useState(null);
   const [filter, setFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Connection API state (live NetInfo + manual Offline simulation toggle)
   const [deviceOnline, setDeviceOnline] = useState(true);
@@ -106,8 +107,37 @@ export default function App() {
     }
   };
 
+  const handlePullAdvisories = async () => {
+    setIsSyncing(true);
+    try {
+      const advisories = await fetchRemoteAdvisories(effectiveOnline);
+      let latest = reports;
+      for (const item of advisories) {
+        latest = await createReport(item);
+      }
+      setReports(latest);
+      Alert.alert('Advisories Imported', `Pulled ${advisories.length} site advisories from server.`);
+    } catch (err) {
+      Alert.alert('Offline', err.message);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const pendingCount = reports.filter((r) => r.syncStatus !== 'Synced').length;
-  const filteredReports = reports.filter(FILTER_MAP[filter]);
+
+  // Combined status filter + keyword search
+  const filteredReports = reports
+    .filter(FILTER_MAP[filter])
+    .filter((r) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        r.title?.toLowerCase().includes(q) ||
+        r.category?.toLowerCase().includes(q) ||
+        r.notes?.toLowerCase().includes(q)
+      );
+    });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -138,19 +168,29 @@ export default function App() {
             />
           </View>
 
-          <TouchableOpacity
-            style={[styles.syncBtn, !effectiveOnline && styles.syncBtnDisabled]}
-            onPress={() => handleSyncNow(false)}
-            disabled={isSyncing}
-          >
-            {isSyncing ? (
-              <ActivityIndicator size="small" color="#1B4332" />
-            ) : (
-              <Text style={styles.syncBtnText}>
-                Sync JSON ({pendingCount} Pending)
-              </Text>
-            )}
-          </TouchableOpacity>
+          <View style={styles.syncActions}>
+            <TouchableOpacity
+              style={[styles.pullBtn, !effectiveOnline && styles.syncBtnDisabled]}
+              onPress={handlePullAdvisories}
+              disabled={isSyncing}
+            >
+              <Text style={styles.pullBtnText}>Pull Alerts</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.syncBtn, !effectiveOnline && styles.syncBtnDisabled]}
+              onPress={() => handleSyncNow(false)}
+              disabled={isSyncing}
+            >
+              {isSyncing ? (
+                <ActivityIndicator size="small" color="#1B4332" />
+              ) : (
+                <Text style={styles.syncBtnText}>
+                  Sync ({pendingCount})
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -161,11 +201,20 @@ export default function App() {
           onCancelEdit={() => setEditingReport(null)}
         />
 
-        {/* Filter Bar (All / Open / Resolved ) */}
+        {/* Search + Filter Bar (All / Open / Resolved) */}
         <View style={styles.filterHeader}>
           <Text style={styles.sectionTitle}>
             Field Logs ({filteredReports.length} of {reports.length})
           </Text>
+
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search logs by title, category, or notes..."
+            placeholderTextColor="#9CA3AF"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+
           <View style={styles.filterRow}>
             {FILTER_NAMES.map((name) => {
               const count = reports.filter(FILTER_MAP[name]).length;
@@ -189,7 +238,7 @@ export default function App() {
           <Text style={styles.emptyText}>
             {reports.length === 0
               ? 'No incidents logged yet. Add one above.'
-              : `No logs match the "${filter}" filter.`}
+              : 'No logs match your current search or filter.'}
           </Text>
         ) : (
           filteredReports.map((item) => (
@@ -228,6 +277,16 @@ const styles = StyleSheet.create({
   },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toggleLabel: { color: '#D8F3DC', fontSize: 12, fontWeight: '600' },
+  syncActions: { flexDirection: 'row', gap: 8 },
+  pullBtn: {
+    backgroundColor: '#2D6A4F',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#74C69D',
+  },
+  pullBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
   syncBtn: {
     backgroundColor: '#D8F3DC',
     paddingVertical: 6,
@@ -239,6 +298,17 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 16, paddingBottom: 40 },
   filterHeader: { marginBottom: 12 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 8 },
+  searchInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    color: '#111827',
+    marginBottom: 10,
+  },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filterPill: {
     paddingVertical: 6,
