@@ -1,5 +1,5 @@
 //expo file system improt
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 
 const PHOTO_DIR = `${FileSystem.documentDirectory}ecosite_photos/`;
 
