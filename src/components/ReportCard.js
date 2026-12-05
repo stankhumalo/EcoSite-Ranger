@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Image, TouchableOpacity, Linking, Alert, StyleSheet } from 'react-native';
+import { View, Text, Image, TouchableOpacity, Linking, Alert, Platform, StyleSheet } from 'react-native';
 import { sendIncidentSms } from '../utils/sendIncidentSms';
 
 export default function ReportCard({ report, onToggleStatus, onEdit, onDelete }) {
@@ -7,6 +7,13 @@ export default function ReportCard({ report, onToggleStatus, onEdit, onDelete })
   const isSynced = report.syncStatus === 'Synced';
 
   const confirmDelete = () => {
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Are you sure you want to permanently delete "${report.title}"?`)) {
+        onDelete(report.id);
+      }
+      return;
+    }
+
     Alert.alert(
       'Delete Field Log',
       `Are you sure you want to permanently delete "${report.title}"?`,
@@ -88,7 +95,7 @@ export default function ReportCard({ report, onToggleStatus, onEdit, onDelete })
 
         <TouchableOpacity
           style={[styles.actionBtn, styles.deleteBtn]}
-          onPress={() => onDelete(report.id)}
+          onPress={confirmDelete}
         >
           <Text style={styles.deleteText}>Delete</Text>
         </TouchableOpacity>

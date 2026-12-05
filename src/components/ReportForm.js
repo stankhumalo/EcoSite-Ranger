@@ -16,7 +16,7 @@ import * as SMS from 'expo-sms';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocation } from '../hooks/useLocation';
 import { useOrientationSensors } from '../hooks/useOrientationSensors';
-import { savePhotoPermanently } from '../utils/photoStorage';
+import { savePhotoPermanently } from '../storage/photoStorage';
 
 const CATEGORIES = [
   { label: 'Wildlife', recipient: 'Environmental Team', phone: '07700900101' },
@@ -32,15 +32,15 @@ export default function ReportForm({ onSubmit, editingReport, onCancelEdit }) {
   const [customRecipient, setCustomRecipient] = useState(null); // { name, phone } from Contacts API
   const [notes, setNotes] = useState('');
 
-  // Hardware Hook 1: Geolocation (expo-location)
+  // geolocation (expo-location)
   const { location, setLocation, loadingLocation, geoFindMe } = useLocation();
 
-  // Hardware Hook 2: Compass & Accelerometer (expo-sensors)
+  // compass & accelerometer (expo-sensors)
   const { heading, cardinal, pitchLabel, tiltDegrees, sensorAvailable } =
     useOrientationSensors(true);
   const [savedOrientation, setSavedOrientation] = useState(null);
 
-  // Hardware 3: Camera & Permanent FileSystem Storage
+  // camera permanent FileSystem Storage
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photoUri, setPhotoUri] = useState(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -75,7 +75,7 @@ export default function ReportForm({ onSubmit, editingReport, onCancelEdit }) {
     setCameraOpen(false);
   };
 
-  // Device API: Contacts API (pick recipient from device contacts)
+  // expo contacts API 
   const handlePickContact = async () => {
     try {
       const { status } = await Contacts.requestPermissionsAsync();
@@ -103,7 +103,7 @@ export default function ReportForm({ onSubmit, editingReport, onCancelEdit }) {
     }
   };
 
-  // Device API: Native Expo SMS quick-share for current GPS pin
+  //  expo SMS quick-share for current GPS pin
   const handleSharePinSms = async () => {
     if (!location || location.error) return;
     try {
@@ -122,7 +122,7 @@ export default function ReportForm({ onSubmit, editingReport, onCancelEdit }) {
     }
   };
 
-  // Device API: Camera Viewfinder
+  // expo API Camera Viewfinder
   const handleOpenCamera = async () => {
     try {
       if (!cameraPermission?.granted) {
@@ -144,7 +144,7 @@ export default function ReportForm({ onSubmit, editingReport, onCancelEdit }) {
         const photo = await cameraRef.current.takePictureAsync({ quality: 0.6 });
         const permanentUri = await savePhotoPermanently(photo.uri);
         setPhotoUri(permanentUri);
-        // Automatically lock compass/accelerometer angle when photo is taken
+        // automatically lock compass/accelerometer angle when photo is taken
         if (sensorAvailable && heading !== null) {
           setSavedOrientation({ heading, cardinal, pitchLabel, tiltDegrees });
         }

@@ -32,7 +32,7 @@ export default function App() {
   const [filter, setFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Connection API state (live NetInfo + manual Offline simulation toggle)
+
   const [deviceOnline, setDeviceOnline] = useState(true);
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
